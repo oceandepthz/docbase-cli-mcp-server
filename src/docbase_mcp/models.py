@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from enum import Enum
+from pathlib import PurePosixPath, PureWindowsPath
 from typing import Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import Base64Bytes, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class ToolInputModel(BaseModel):
@@ -11,6 +12,20 @@ class ToolInputModel(BaseModel):
         extra="forbid",
         str_strip_whitespace=True,
         validate_assignment=True,
+    )
+
+
+def _is_bare_file_name(value: str) -> bool:
+    if value in {"", ".", ".."}:
+        return False
+
+    posix_path = PurePosixPath(value)
+    windows_path = PureWindowsPath(value)
+    return (
+        posix_path.name == value
+        and windows_path.name == value
+        and windows_path.drive == ""
+        and windows_path.root == ""
     )
 
 
@@ -32,7 +47,9 @@ class DocBaseCommandResult(ToolInputModel):
             "and environment-based authentication values."
         )
     )
-    data: Any = Field(description="Parsed JSON payload returned by the DocBase CLI.")
+    data: Any = Field(
+        description="Command result payload, such as parsed JSON, text output, or attachment data."
+    )
 
 
 class SearchPostsInput(ToolInputModel):
@@ -247,13 +264,52 @@ class ModifyGroupUsersInput(ToolInputModel):
     )
 
 
-class UploadAttachmentInput(ToolInputModel):
-    file_path: str = Field(description="Path to the file to upload.")
+class AttachmentContent(ToolInputModel):
+    file_name: str = Field(min_length=1, description="Attachment file name without directory segments.")
+    mime_type: str | None = Field(
+        default=None,
+        description="Optional MIME type, for example 'image/png'.",
+    )
+    content: Base64Bytes = Field(description="Base64-encoded attachment contents.")
+
+    @field_validator("file_name")
+    @classmethod
+    def validate_file_name(cls, value: str) -> str:
+        if not _is_bare_file_name(value):
+            raise ValueError("`file_name` must be a single file name without directory segments.")
+        return value
+
+
+class UploadAttachmentInput(AttachmentContent):
+    pass
 
 
 class DownloadAttachmentInput(ToolInputModel):
-    attachment_id: str = Field(description="DocBase attachment ID.")
-    output_path: str = Field(description="Path where the downloaded attachment should be written.")
+    attachment_id: str = Field(
+        min_length=1,
+        description="DocBase attachment ID, usually including the file extension.",
+    )
+
+
+class DownloadedAttachmentData(ToolInputModel):
+    attachment_id: str = Field(
+        min_length=1,
+        description="DocBase attachment ID, usually including the file extension.",
+    )
+    file_name: str = Field(min_length=1, description="Attachment file name without directory segments.")
+    mime_type: str | None = Field(
+        default=None,
+        description="Optional MIME type, for example 'image/png'.",
+    )
+    content: str = Field(description="Base64-encoded attachment contents.")
+    size_bytes: int = Field(ge=0, description="Decoded attachment size in bytes.")
+
+    @field_validator("file_name")
+    @classmethod
+    def validate_file_name(cls, value: str) -> str:
+        if not _is_bare_file_name(value):
+            raise ValueError("`file_name` must be a single file name without directory segments.")
+        return value
 
 
 class CreateGoodJobInput(ToolInputModel):

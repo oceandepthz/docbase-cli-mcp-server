@@ -19,7 +19,6 @@ from .models import (
     SearchPostsInput,
     SearchUsersInput,
     UpdatePostInput,
-    UploadAttachmentInput,
 )
 
 
@@ -191,12 +190,12 @@ def build_list_tags_command() -> list[str]:
     return ["tags", "list"]
 
 
-def build_upload_attachment_command(params: UploadAttachmentInput) -> list[str]:
-    return ["attachments", "upload", "--file", params.file_path]
+def build_upload_attachment_command(file_path: str) -> list[str]:
+    return ["attachments", "upload", "--file", file_path]
 
 
-def build_download_attachment_command(params: DownloadAttachmentInput) -> list[str]:
-    return ["attachments", "download", params.attachment_id, "--output", params.output_path]
+def build_download_attachment_command(params: DownloadAttachmentInput, output_path: str) -> list[str]:
+    return ["attachments", "download", params.attachment_id, "--output", output_path]
 
 
 def build_list_good_jobs_command(params: ListGoodJobsInput) -> list[str]:

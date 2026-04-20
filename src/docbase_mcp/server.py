@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import mimetypes
 import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, cast
@@ -45,6 +49,7 @@ from .models import (
     DeleteGoodJobInput,
     DeleteUserInput,
     DownloadAttachmentInput,
+    DownloadedAttachmentData,
     DocBaseCommandResult,
     GetGroupInput,
     GetPostInput,
@@ -298,6 +303,33 @@ async def _run_output_command(
     )
 
 
+def _guess_mime_type(file_name: str) -> str | None:
+    mime_type, _ = mimetypes.guess_type(file_name)
+    return mime_type
+
+
+def _get_download_file_name(attachment_id: str) -> str:
+    file_name = Path(attachment_id).name.strip()
+    if file_name in {"", ".", ".."}:
+        return "attachment"
+    return file_name
+
+
+def _build_downloaded_attachment_data(
+    params: DownloadAttachmentInput,
+    output_path: Path,
+) -> dict[str, Any]:
+    content = output_path.read_bytes()
+    payload = DownloadedAttachmentData(
+        attachment_id=params.attachment_id,
+        file_name=output_path.name,
+        mime_type=_guess_mime_type(output_path.name),
+        content=base64.b64encode(content).decode("ascii"),
+        size_bytes=len(content),
+    )
+    return payload.model_dump(mode="json")
+
+
 @mcp.tool(
     name="docbase_search_posts",
     annotations=_read_only_annotations("Search DocBase posts"),
@@ -540,8 +572,11 @@ async def docbase_upload_attachment(
     params: UploadAttachmentInput,
     ctx: Context | None = None,
 ) -> DocBaseCommandResult:
-    """Upload a file attachment to DocBase."""
-    return await _run_command(build_upload_attachment_command(params), ctx)
+    """Upload inline attachment contents to DocBase."""
+    with TemporaryDirectory(prefix="docbase-mcp-upload-") as temp_dir:
+        file_path = Path(temp_dir) / params.file_name
+        file_path.write_bytes(params.content)
+        return await _run_command(build_upload_attachment_command(str(file_path)), ctx)
 
 
 @mcp.tool(
@@ -552,8 +587,11 @@ async def docbase_download_attachment(
     params: DownloadAttachmentInput,
     ctx: Context | None = None,
 ) -> DocBaseCommandResult:
-    """Download a DocBase attachment to the local filesystem."""
-    return await _run_output_command(build_download_attachment_command(params), ctx)
+    """Download a DocBase attachment and return its contents."""
+    with TemporaryDirectory(prefix="docbase-mcp-download-") as temp_dir:
+        output_path = Path(temp_dir) / _get_download_file_name(params.attachment_id)
+        result = await _run_output_command(build_download_attachment_command(params, str(output_path)), ctx)
+        return result.model_copy(update={"data": _build_downloaded_attachment_data(params, output_path)})
 
 
 @mcp.tool(
