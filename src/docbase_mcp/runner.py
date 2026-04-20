@@ -40,6 +40,41 @@ class DocBaseCliRunner:
         *,
         env_overrides: Mapping[str, str] | None = None,
     ) -> DocBaseCommandResult:
+        stdout, _ = await self._run_command(
+            command,
+            env_overrides=env_overrides,
+        )
+
+        try:
+            payload: Any = json.loads(stdout)
+        except json.JSONDecodeError as error:
+            raise DocBaseInvalidJsonError(command=command, stdout=stdout) from error
+
+        return DocBaseCommandResult(command=list(command), data=payload)
+
+    async def run_output(
+        self,
+        command: Sequence[str],
+        *,
+        env_overrides: Mapping[str, str] | None = None,
+    ) -> DocBaseCommandResult:
+        stdout, stderr = await self._run_command(
+            command,
+            env_overrides=env_overrides,
+        )
+        output: str | None = None
+        if stdout:
+            output = stdout
+        elif stderr:
+            output = stderr
+        return DocBaseCommandResult(command=list(command), data=output)
+
+    async def _run_command(
+        self,
+        command: Sequence[str],
+        *,
+        env_overrides: Mapping[str, str] | None = None,
+    ) -> tuple[str, str]:
         executable = self._resolve_executable()
         environment = self._build_environment(env_overrides)
         process = await self._subprocess_factory(
@@ -71,12 +106,7 @@ class DocBaseCliRunner:
                 stderr=stderr,
             )
 
-        try:
-            payload: Any = json.loads(stdout)
-        except json.JSONDecodeError as error:
-            raise DocBaseInvalidJsonError(command=command, stdout=stdout) from error
-
-        return DocBaseCommandResult(command=list(command), data=payload)
+        return stdout, stderr
 
     def _resolve_executable(self) -> str:
         if self._resolved_executable is None:
@@ -86,7 +116,10 @@ class DocBaseCliRunner:
             self._resolved_executable = resolved
         return self._resolved_executable
 
-    def _build_environment(self, env_overrides: Mapping[str, str] | None = None) -> dict[str, str]:
+    def _build_environment(
+        self,
+        env_overrides: Mapping[str, str] | None = None,
+    ) -> dict[str, str]:
         environment = os.environ.copy()
         if env_overrides:
             for variable_name, value in env_overrides.items():

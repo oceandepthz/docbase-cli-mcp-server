@@ -4,7 +4,8 @@ import pytest
 from mcp.server.transport_security import TransportSecurityMiddleware
 
 import docbase_mcp.server as server
-from docbase_mcp.commands import build_list_tags_command
+from docbase_mcp.commands import build_delete_post_command, build_list_tags_command
+from docbase_mcp.models import GetPostInput
 from docbase_mcp.server import RuntimeOptions, configure_runtime, parse_runtime_options
 
 
@@ -177,3 +178,33 @@ async def test_docbase_list_tags_prefers_docbase_token_header(
 
     assert captured_runner_args["command"] == build_list_tags_command()
     assert captured_runner_args["env_overrides"] == {"DOCBASE_TOKEN": "preferred-token"}
+
+
+@pytest.mark.asyncio
+async def test_docbase_delete_post_uses_output_runner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured_runner_args: dict[str, object] = {}
+
+    class FakeRunner:
+        async def run_output(
+            self,
+            command: list[str],
+            *,
+            env_overrides: dict[str, str] | None = None,
+        ) -> object:
+            captured_runner_args["command"] = command
+            captured_runner_args["env_overrides"] = env_overrides
+            return {"ok": True}
+
+    monkeypatch.setattr(server, "runner", FakeRunner())
+    ctx = SimpleNamespace(
+        request_context=SimpleNamespace(
+            request=SimpleNamespace(headers={"DOCBASE_TOKEN": "header-token"})
+        )
+    )
+
+    await server.docbase_delete_post(GetPostInput(post_id=42), ctx=ctx)
+
+    assert captured_runner_args["command"] == build_delete_post_command(GetPostInput(post_id=42))
+    assert captured_runner_args["env_overrides"] == {"DOCBASE_TOKEN": "header-token"}
