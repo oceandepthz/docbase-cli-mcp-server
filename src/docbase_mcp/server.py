@@ -238,6 +238,7 @@ def _get_docbase_env_overrides(ctx: Context | None) -> dict[str, str] | None:
     if headers is None:
         return None
 
+    # Prefer the env-style header when both are present for deterministic behavior.
     for header_name in _DOCBASE_TOKEN_HEADER_NAMES:
         if token := _get_header_value(headers, header_name):
             return {"DOCBASE_TOKEN": token}

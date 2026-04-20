@@ -90,8 +90,9 @@ class DocBaseCliRunner:
         environment = os.environ.copy()
         if env_overrides:
             for variable_name, value in env_overrides.items():
-                if value.strip():
-                    environment[variable_name] = value
+                normalized_value = value.strip()
+                if normalized_value:
+                    environment[variable_name] = normalized_value
 
         for variable_name in ("DOCBASE_TEAM_DOMAIN", "DOCBASE_TOKEN"):
             value = environment.get(variable_name)

@@ -142,3 +142,38 @@ async def test_docbase_list_tags_accepts_x_docbase_token_request_header(
 
     assert captured["command"] == build_list_tags_command()
     assert captured["env_overrides"] == {"DOCBASE_TOKEN": "header-token"}
+
+
+@pytest.mark.asyncio
+async def test_docbase_list_tags_prefers_docbase_token_header(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, object] = {}
+
+    class FakeRunner:
+        async def run_json(
+            self,
+            command: list[str],
+            *,
+            env_overrides: dict[str, str] | None = None,
+        ) -> object:
+            captured["command"] = command
+            captured["env_overrides"] = env_overrides
+            return {"ok": True}
+
+    monkeypatch.setattr(server, "runner", FakeRunner())
+    ctx = SimpleNamespace(
+        request_context=SimpleNamespace(
+            request=SimpleNamespace(
+                headers={
+                    "DOCBASE_TOKEN": "preferred-token",
+                    "x-docbase-token": "fallback-token",
+                }
+            )
+        )
+    )
+
+    await server.docbase_list_tags(ctx=ctx)
+
+    assert captured["command"] == build_list_tags_command()
+    assert captured["env_overrides"] == {"DOCBASE_TOKEN": "preferred-token"}

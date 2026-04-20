@@ -48,7 +48,7 @@
 - `DOCBASE_TEAM_DOMAIN`
 - `DOCBASE_TOKEN`
 
-通常はこれらの値をサーバ側プロセスまたはコンテナ側に設定します。加えて `streamable-http` モードでは、各リクエストの HTTP ヘッダー `DOCBASE_TOKEN` または `X-DOCBASE-TOKEN` による `DOCBASE_TOKEN` の上書きも受け付けます。
+通常はこれらの値をサーバ側プロセスまたはコンテナ側に設定します。加えて `streamable-http` モードでは、各リクエストの HTTP ヘッダー `DOCBASE_TOKEN` または `X-DOCBASE-TOKEN` による `DOCBASE_TOKEN` の上書きも受け付けます。両方ある場合は `DOCBASE_TOKEN` を優先します。
 
 ## 前提条件
 
@@ -151,7 +151,7 @@ HTTP 対応クライアントでは、MCP サーバの URL を指定します。
 http://127.0.0.1:8000/mcp
 ```
 
-この場合、`DOCBASE_TEAM_DOMAIN` は MCP サーバ側に置く必要があります。`DOCBASE_TOKEN` はサーバ側環境変数でも、各リクエストの HTTP ヘッダー `DOCBASE_TOKEN` / `X-DOCBASE-TOKEN` でも渡せます。HTTP ヘッダーで渡された値がある場合は、そのリクエストで起動する `docbase` CLI subprocess に優先して設定されます。
+この場合、`DOCBASE_TEAM_DOMAIN` は MCP サーバ側に置く必要があります。`DOCBASE_TOKEN` はサーバ側環境変数でも、各リクエストの HTTP ヘッダー `DOCBASE_TOKEN` / `X-DOCBASE-TOKEN` でも渡せます。HTTP ヘッダーで渡された値がある場合は、そのリクエストで起動する `docbase` CLI subprocess に優先して設定されます。両方のヘッダーがある場合は `DOCBASE_TOKEN` を使います。
 
 ## Docker
 
