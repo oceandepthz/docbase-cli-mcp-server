@@ -33,7 +33,7 @@
 4. `runner.py` が必要な環境変数を確認したうえで subprocess を起動する
 5. 実行結果を `DocBaseCommandResult` として返す
 
-返り値の基本形は次のとおりです。
+返り値の基本形は次のとおりです（`docbase_download_attachment` は後述のとおり MCP ネイティブ content を返します）。
 
 ```json
 {
@@ -43,7 +43,7 @@
 ```
 
 - `command`: 実行した `docbase` CLI 引数
-- `data`: JSON を返すコマンドはパース済みオブジェクト、添付ダウンロードは添付本体、削除系などはテキスト出力または空出力
+- `data`: JSON を返すコマンドはパース済みオブジェクト、削除系などはテキスト出力または空出力
 
 ## 提供している MCP ツール
 
@@ -66,15 +66,22 @@
 | `mime_type` | 任意 | 例: `image/png` |
 | `content` | 必須 | Base64 エンコードしたファイル内容 |
 
-`docbase_download_attachment` はクライアント指定の保存パスを受け取らず、`data` に次の形で添付本体を返します。
+`docbase_download_attachment` はクライアント指定の保存パスを受け取らず、MCP ネイティブ content を返します。
+
+| 添付種別 | MCP content |
+| --- | --- |
+| 画像 | `ImageContent { type: "image", data, mimeType }` |
+| 非画像 | `EmbeddedResource { type: "resource", resource: BlobResourceContents { uri, blob, mimeType } }` |
+
+あわせて `structuredContent` には次の metadata を残します。
 
 | フィールド | 説明 |
 | --- | --- |
-| `attachment_id` | DocBase の添付 ID |
-| `file_name` | 返却するファイル名 |
-| `mime_type` | 拡張子から推定した MIME type |
-| `content` | Base64 エンコードしたファイル内容 |
-| `size_bytes` | デコード後のバイト数 |
+| `command` | 実行した `docbase` CLI 引数 |
+| `attachment.attachment_id` | DocBase の添付 ID |
+| `attachment.file_name` | 返却するファイル名 |
+| `attachment.mime_type` | 返却 content の MIME type |
+| `attachment.size_bytes` | デコード後のバイト数 |
 
 upload / download のどちらも、サーバは処理中だけ一時ファイルを作成し、DocBase CLI 実行後に削除します。
 

@@ -291,7 +291,7 @@ class DownloadAttachmentInput(ToolInputModel):
     )
 
 
-class DownloadedAttachmentData(ToolInputModel):
+class DownloadedAttachmentMetadata(ToolInputModel):
     attachment_id: str = Field(
         min_length=1,
         description="DocBase attachment ID, usually including the file extension.",
@@ -301,7 +301,6 @@ class DownloadedAttachmentData(ToolInputModel):
         default=None,
         description="Optional MIME type, for example 'image/png'.",
     )
-    content: str = Field(description="Base64-encoded attachment contents.")
     size_bytes: int = Field(ge=0, description="Decoded attachment size in bytes.")
 
     @field_validator("file_name")

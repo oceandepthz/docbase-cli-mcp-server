@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 from mcp.server.transport_security import TransportSecurityMiddleware
+from mcp.types import BlobResourceContents, CallToolResult, EmbeddedResource, ImageContent
 
 import docbase_mcp.server as server
 from docbase_mcp.commands import build_delete_post_command, build_list_tags_command
@@ -283,7 +284,7 @@ async def test_docbase_upload_attachment_cleans_up_temp_file_on_error(
 
 
 @pytest.mark.asyncio
-async def test_docbase_download_attachment_reads_back_temp_file_and_cleans_up(
+async def test_docbase_download_attachment_returns_image_content_and_cleans_up(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     captured: dict[str, object] = {}
@@ -304,17 +305,73 @@ async def test_docbase_download_attachment_reads_back_temp_file_and_cleans_up(
 
     monkeypatch.setattr(server, "runner", FakeRunner())
 
+    result = await server.docbase_download_attachment(DownloadAttachmentInput(attachment_id="abc123.png"))
+
+    output_path = captured["output_path"]
+    assert isinstance(result, CallToolResult)
+    assert captured["env_overrides"] is None
+    assert result.content == [
+        ImageContent(
+            type="image",
+            data="aGVsbG8=",
+            mimeType="image/png",
+        )
+    ]
+    assert result.structuredContent == {
+        "command": captured["command"],
+        "attachment": {
+            "attachment_id": "abc123.png",
+            "file_name": "abc123.png",
+            "mime_type": "image/png",
+            "size_bytes": 5,
+        },
+    }
+    assert not output_path.exists()
+
+
+@pytest.mark.asyncio
+async def test_docbase_download_attachment_returns_embedded_resource_for_non_images(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, object] = {}
+
+    class FakeRunner:
+        async def run_output(
+            self,
+            command: list[str],
+            *,
+            env_overrides: dict[str, str] | None = None,
+        ) -> DocBaseCommandResult:
+            output_path = Path(command[4])
+            output_path.write_bytes(b"hello")
+            captured["command"] = command
+            captured["output_path"] = output_path
+            return DocBaseCommandResult(command=command, data="saved")
+
+    monkeypatch.setattr(server, "runner", FakeRunner())
+
     result = await server.docbase_download_attachment(DownloadAttachmentInput(attachment_id="abc123.txt"))
 
     output_path = captured["output_path"]
-    assert result.command == captured["command"]
-    assert captured["env_overrides"] is None
-    assert result.data == {
-        "attachment_id": "abc123.txt",
-        "file_name": "abc123.txt",
-        "mime_type": "text/plain",
-        "content": "aGVsbG8=",
-        "size_bytes": 5,
+    assert isinstance(result, CallToolResult)
+    assert result.content == [
+        EmbeddedResource(
+            type="resource",
+            resource=BlobResourceContents(
+                uri="docbase://attachments/abc123.txt",
+                mimeType="text/plain",
+                blob="aGVsbG8=",
+            ),
+        )
+    ]
+    assert result.structuredContent == {
+        "command": captured["command"],
+        "attachment": {
+            "attachment_id": "abc123.txt",
+            "file_name": "abc123.txt",
+            "mime_type": "text/plain",
+            "size_bytes": 5,
+        },
     }
     assert not output_path.exists()
 

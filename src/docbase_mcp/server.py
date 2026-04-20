@@ -6,12 +6,14 @@ import mimetypes
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import quote
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, cast
 
 from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import BlobResourceContents, CallToolResult, EmbeddedResource, ImageContent
 
 from .commands import (
     build_add_group_users_command,
@@ -49,7 +51,7 @@ from .models import (
     DeleteGoodJobInput,
     DeleteUserInput,
     DownloadAttachmentInput,
-    DownloadedAttachmentData,
+    DownloadedAttachmentMetadata,
     DocBaseCommandResult,
     GetGroupInput,
     GetPostInput,
@@ -315,19 +317,56 @@ def _get_download_file_name(attachment_id: str) -> str:
     return file_name
 
 
-def _build_downloaded_attachment_data(
+def _attachment_uri(attachment_id: str) -> str:
+    return f"docbase://attachments/{quote(attachment_id, safe='')}"
+
+
+def _is_image_mime_type(mime_type: str | None) -> bool:
+    return mime_type is not None and mime_type.startswith("image/")
+
+
+def _build_download_attachment_result(
+    command: list[str],
     params: DownloadAttachmentInput,
     output_path: Path,
-) -> dict[str, Any]:
+) -> CallToolResult:
     content = output_path.read_bytes()
-    payload = DownloadedAttachmentData(
+    encoded_content = base64.b64encode(content).decode("ascii")
+    mime_type = _guess_mime_type(output_path.name) or "application/octet-stream"
+    metadata = DownloadedAttachmentMetadata(
         attachment_id=params.attachment_id,
         file_name=output_path.name,
-        mime_type=_guess_mime_type(output_path.name),
-        content=base64.b64encode(content).decode("ascii"),
+        mime_type=mime_type,
         size_bytes=len(content),
+    ).model_dump(mode="json")
+
+    if _is_image_mime_type(mime_type):
+        response_content = [
+            ImageContent(
+                type="image",
+                data=encoded_content,
+                mimeType=mime_type,
+            )
+        ]
+    else:
+        response_content = [
+            EmbeddedResource(
+                type="resource",
+                resource=BlobResourceContents(
+                    uri=_attachment_uri(params.attachment_id),
+                    mimeType=mime_type,
+                    blob=encoded_content,
+                ),
+            )
+        ]
+
+    return CallToolResult(
+        content=response_content,
+        structuredContent={
+            "command": command,
+            "attachment": metadata,
+        },
     )
-    return payload.model_dump(mode="json")
 
 
 @mcp.tool(
@@ -586,12 +625,12 @@ async def docbase_upload_attachment(
 async def docbase_download_attachment(
     params: DownloadAttachmentInput,
     ctx: Context | None = None,
-) -> DocBaseCommandResult:
+) -> CallToolResult:
     """Download a DocBase attachment and return its contents."""
     with TemporaryDirectory(prefix="docbase-mcp-download-") as temp_dir:
         output_path = Path(temp_dir) / _get_download_file_name(params.attachment_id)
         result = await _run_output_command(build_download_attachment_command(params, str(output_path)), ctx)
-        return result.model_copy(update={"data": _build_downloaded_attachment_data(params, output_path)})
+        return _build_download_attachment_result(result.command, params, output_path)
 
 
 @mcp.tool(
