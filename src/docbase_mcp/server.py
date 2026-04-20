@@ -68,7 +68,7 @@ _DEFAULT_HTTP_HOST = "127.0.0.1"
 _DEFAULT_HTTP_PORT = 8000
 _LOCAL_ALLOWED_HOSTS = ("127.0.0.1:*", "localhost:*", "[::1]:*")
 _LOCAL_ALLOWED_ORIGINS = ("http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*")
-_DOCBASE_TOKEN_HEADER_NAMES = ("DOCBASE_TOKEN", "X-DOCBASE-TOKEN")
+_DOCBASE_TOKEN_HEADER_NAMES = ("X-DOCBASE-TOKEN",)
 
 
 @dataclass(frozen=True)
@@ -277,7 +277,6 @@ def _get_docbase_env_overrides(ctx: Context | None) -> dict[str, str] | None:
     if headers is None:
         return None
 
-    # Prefer the env-style header when both are present for deterministic behavior.
     for header_name in _DOCBASE_TOKEN_HEADER_NAMES:
         if token := _get_header_value(headers, header_name):
             return {"DOCBASE_TOKEN": token}
