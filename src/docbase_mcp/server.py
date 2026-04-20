@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, cast
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 
 from .commands import (
@@ -42,6 +42,7 @@ _DEFAULT_HTTP_HOST = "127.0.0.1"
 _DEFAULT_HTTP_PORT = 8000
 _LOCAL_ALLOWED_HOSTS = ("127.0.0.1:*", "localhost:*", "[::1]:*")
 _LOCAL_ALLOWED_ORIGINS = ("http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*")
+_DOCBASE_TOKEN_HEADER_NAMES = ("DOCBASE_TOKEN", "X-DOCBASE-TOKEN")
 
 
 @dataclass(frozen=True)
@@ -215,94 +216,127 @@ def _read_only_annotations(title: str) -> dict[str, bool | str]:
     }
 
 
+def _get_header_value(headers: Mapping[str, str], header_name: str) -> str | None:
+    for candidate in (header_name, header_name.lower()):
+        value = headers.get(candidate)
+        if value and value.strip():
+            return value.strip()
+    return None
+
+
+def _get_docbase_env_overrides(ctx: Context | None) -> dict[str, str] | None:
+    if ctx is None:
+        return None
+
+    try:
+        request_context = ctx.request_context
+    except ValueError:
+        return None
+
+    request = request_context.request
+    headers = getattr(request, "headers", None)
+    if headers is None:
+        return None
+
+    for header_name in _DOCBASE_TOKEN_HEADER_NAMES:
+        if token := _get_header_value(headers, header_name):
+            return {"DOCBASE_TOKEN": token}
+
+    return None
+
+
+async def _run_command(command: Sequence[str], ctx: Context | None = None) -> DocBaseCommandResult:
+    return await runner.run_json(command, env_overrides=_get_docbase_env_overrides(ctx))
+
+
 @mcp.tool(
     name="docbase_search_posts",
     annotations=_read_only_annotations("Search DocBase posts"),
 )
-async def docbase_search_posts(params: SearchPostsInput) -> DocBaseCommandResult:
+async def docbase_search_posts(params: SearchPostsInput, ctx: Context) -> DocBaseCommandResult:
     """Search DocBase posts with the official DocBase CLI query syntax."""
-    return await runner.run_json(build_search_posts_command(params))
+    return await _run_command(build_search_posts_command(params), ctx)
 
 
 @mcp.tool(
     name="docbase_get_post",
     annotations=_read_only_annotations("Get a DocBase post"),
 )
-async def docbase_get_post(params: GetPostInput) -> DocBaseCommandResult:
+async def docbase_get_post(params: GetPostInput, ctx: Context) -> DocBaseCommandResult:
     """Fetch a single DocBase post by numeric post ID."""
-    return await runner.run_json(build_get_post_command(params))
+    return await _run_command(build_get_post_command(params), ctx)
 
 
 @mcp.tool(
     name="docbase_list_comments",
     annotations=_read_only_annotations("List post comments"),
 )
-async def docbase_list_comments(params: ListCommentsInput) -> DocBaseCommandResult:
+async def docbase_list_comments(params: ListCommentsInput, ctx: Context) -> DocBaseCommandResult:
     """List comments for a DocBase post."""
-    return await runner.run_json(build_list_comments_command(params))
+    return await _run_command(build_list_comments_command(params), ctx)
 
 
 @mcp.tool(
     name="docbase_search_users",
     annotations=_read_only_annotations("Search DocBase users"),
 )
-async def docbase_search_users(params: SearchUsersInput) -> DocBaseCommandResult:
+async def docbase_search_users(params: SearchUsersInput, ctx: Context) -> DocBaseCommandResult:
     """Search DocBase users by partial user name or user ID."""
-    return await runner.run_json(build_search_users_command(params))
+    return await _run_command(build_search_users_command(params), ctx)
 
 
 @mcp.tool(
     name="docbase_get_current_user_profile",
     annotations=_read_only_annotations("Get current user profile"),
 )
-async def docbase_get_current_user_profile() -> DocBaseCommandResult:
+async def docbase_get_current_user_profile(ctx: Context) -> DocBaseCommandResult:
     """Get the authenticated user's DocBase profile."""
-    return await runner.run_json(build_get_current_user_profile_command())
+    return await _run_command(build_get_current_user_profile_command(), ctx)
 
 
 @mcp.tool(
     name="docbase_get_user_groups",
     annotations=_read_only_annotations("Get user groups"),
 )
-async def docbase_get_user_groups(params: GetUserGroupsInput) -> DocBaseCommandResult:
+async def docbase_get_user_groups(params: GetUserGroupsInput, ctx: Context) -> DocBaseCommandResult:
     """Get the groups for a DocBase user. This requires owner or admin permissions."""
-    return await runner.run_json(build_get_user_groups_command(params))
+    return await _run_command(build_get_user_groups_command(params), ctx)
 
 
 @mcp.tool(
     name="docbase_search_groups",
     annotations=_read_only_annotations("Search DocBase groups"),
 )
-async def docbase_search_groups(params: SearchGroupsInput) -> DocBaseCommandResult:
+async def docbase_search_groups(params: SearchGroupsInput, ctx: Context) -> DocBaseCommandResult:
     """Search DocBase groups by exact group name or list groups with pagination."""
-    return await runner.run_json(build_search_groups_command(params))
+    return await _run_command(build_search_groups_command(params), ctx)
 
 
 @mcp.tool(
     name="docbase_get_group",
     annotations=_read_only_annotations("Get a DocBase group"),
 )
-async def docbase_get_group(params: GetGroupInput) -> DocBaseCommandResult:
+async def docbase_get_group(params: GetGroupInput, ctx: Context) -> DocBaseCommandResult:
     """Fetch a DocBase group by numeric group ID."""
-    return await runner.run_json(build_get_group_command(params))
+    return await _run_command(build_get_group_command(params), ctx)
 
 
 @mcp.tool(
     name="docbase_list_tags",
     annotations=_read_only_annotations("List DocBase tags"),
 )
-async def docbase_list_tags() -> DocBaseCommandResult:
+async def docbase_list_tags(ctx: Context) -> DocBaseCommandResult:
     """List tags available in the current DocBase team."""
-    return await runner.run_json(build_list_tags_command())
+    return await _run_command(build_list_tags_command(), ctx)
 
 
 @mcp.tool(
     name="docbase_list_good_jobs",
     annotations=_read_only_annotations("List DocBase good-jobs"),
 )
-async def docbase_list_good_jobs(params: ListGoodJobsInput) -> DocBaseCommandResult:
+async def docbase_list_good_jobs(params: ListGoodJobsInput, ctx: Context) -> DocBaseCommandResult:
     """List good-jobs for a DocBase post."""
-    return await runner.run_json(build_list_good_jobs_command(params))
+    return await _run_command(build_list_good_jobs_command(params), ctx)
 
 
 def main(argv: Sequence[str] | None = None) -> None:

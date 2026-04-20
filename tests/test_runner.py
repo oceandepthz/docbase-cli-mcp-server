@@ -72,6 +72,27 @@ async def test_run_json_requires_token(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.asyncio
+async def test_run_json_accepts_token_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DOCBASE_TEAM_DOMAIN", "example-team")
+    monkeypatch.delenv("DOCBASE_TOKEN", raising=False)
+    captured: dict[str, object] = {}
+
+    async def fake_subprocess(*args: object, **kwargs: object) -> FakeProcess:
+        captured["kwargs"] = kwargs
+        return FakeProcess(stdout=b'{"ok": true}')
+
+    runner = DocBaseCliRunner(
+        which=lambda _: r"C:\tools\docbase.cmd",
+        subprocess_factory=fake_subprocess,
+    )
+
+    result = await runner.run_json(["tags", "list"], env_overrides={"DOCBASE_TOKEN": "header-token"})
+
+    assert result.data == {"ok": True}
+    assert captured["kwargs"]["env"]["DOCBASE_TOKEN"] == "header-token"
+
+
+@pytest.mark.asyncio
 async def test_run_json_raises_when_cli_returns_invalid_json(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DOCBASE_TEAM_DOMAIN", "example-team")
     monkeypatch.setenv("DOCBASE_TOKEN", "secret-token")

@@ -4,7 +4,7 @@ import asyncio
 import json
 import os
 import shutil
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any
 
 from .errors import (
@@ -34,9 +34,14 @@ class DocBaseCliRunner:
         self._subprocess_factory = subprocess_factory
         self._resolved_executable: str | None = None
 
-    async def run_json(self, command: Sequence[str]) -> DocBaseCommandResult:
+    async def run_json(
+        self,
+        command: Sequence[str],
+        *,
+        env_overrides: Mapping[str, str] | None = None,
+    ) -> DocBaseCommandResult:
         executable = self._resolve_executable()
-        environment = self._build_environment()
+        environment = self._build_environment(env_overrides)
         process = await self._subprocess_factory(
             executable,
             *command,
@@ -81,8 +86,12 @@ class DocBaseCliRunner:
             self._resolved_executable = resolved
         return self._resolved_executable
 
-    def _build_environment(self) -> dict[str, str]:
+    def _build_environment(self, env_overrides: Mapping[str, str] | None = None) -> dict[str, str]:
         environment = os.environ.copy()
+        if env_overrides:
+            for variable_name, value in env_overrides.items():
+                if value.strip():
+                    environment[variable_name] = value
 
         for variable_name in ("DOCBASE_TEAM_DOMAIN", "DOCBASE_TOKEN"):
             value = environment.get(variable_name)
