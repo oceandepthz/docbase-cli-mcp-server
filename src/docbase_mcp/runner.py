@@ -68,7 +68,12 @@ class DocBaseCliRunner:
             env_overrides=env_overrides,
             required_env_vars=required_env_vars,
         )
-        return DocBaseCommandResult(command=list(command), data=stdout or stderr or None)
+        output: str | None = None
+        if stdout:
+            output = stdout
+        elif stderr:
+            output = stderr
+        return DocBaseCommandResult(command=list(command), data=output)
 
     async def _run_command(
         self,

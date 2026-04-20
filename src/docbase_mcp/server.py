@@ -563,7 +563,7 @@ async def docbase_upload_attachment(
 
 @mcp.tool(
     name="docbase_download_attachment",
-    annotations=_write_annotations("Download a DocBase attachment", destructive=True),
+    annotations=_write_annotations("Download a DocBase attachment"),
 )
 async def docbase_download_attachment(
     params: DownloadAttachmentInput,
