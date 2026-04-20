@@ -12,8 +12,6 @@ from mcp.server.transport_security import TransportSecuritySettings
 from .commands import (
     build_add_group_users_command,
     build_archive_post_command,
-    build_auth_logout_command,
-    build_auth_status_command,
     build_create_comment_command,
     build_create_good_job_command,
     build_create_group_command,
@@ -291,27 +289,13 @@ async def _run_command(command: Sequence[str], ctx: Context | None = None) -> Do
     return await runner.run_json(command, env_overrides=_get_docbase_env_overrides(ctx))
 
 
-async def _run_command_without_required_env(
-    command: Sequence[str],
-    ctx: Context | None = None,
-) -> DocBaseCommandResult:
-    return await runner.run_json(
-        command,
-        env_overrides=_get_docbase_env_overrides(ctx),
-        required_env_vars=(),
-    )
-
-
 async def _run_output_command(
     command: Sequence[str],
     ctx: Context | None = None,
-    *,
-    require_docbase_env: bool = True,
 ) -> DocBaseCommandResult:
     return await runner.run_output(
         command,
         env_overrides=_get_docbase_env_overrides(ctx),
-        required_env_vars=("DOCBASE_TEAM_DOMAIN", "DOCBASE_TOKEN") if require_docbase_env else (),
     )
 
 
@@ -607,24 +591,6 @@ async def docbase_delete_good_job(
 ) -> DocBaseCommandResult:
     """Delete a good-job from a DocBase post."""
     return await _run_output_command(build_delete_good_job_command(params), ctx)
-
-
-@mcp.tool(
-    name="docbase_auth_status",
-    annotations=_read_only_annotations("Get DocBase authentication status"),
-)
-async def docbase_auth_status(ctx: Context | None = None) -> DocBaseCommandResult:
-    """Get the current DocBase CLI authentication status."""
-    return await _run_command_without_required_env(build_auth_status_command(), ctx)
-
-
-@mcp.tool(
-    name="docbase_auth_logout",
-    annotations=_write_annotations("Log out of the DocBase CLI", destructive=True),
-)
-async def docbase_auth_logout(ctx: Context | None = None) -> DocBaseCommandResult:
-    """Log out from the DocBase CLI."""
-    return await _run_output_command(build_auth_logout_command(), ctx, require_docbase_env=False)
 
 
 def main(argv: Sequence[str] | None = None) -> None:

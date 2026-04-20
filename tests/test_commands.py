@@ -1,8 +1,7 @@
 from docbase_mcp.commands import (
-    build_auth_logout_command,
+    build_add_group_users_command,
     build_create_post_command,
     build_download_attachment_command,
-    build_add_group_users_command,
     build_list_comments_command,
     build_list_good_jobs_command,
     build_search_posts_command,
@@ -158,7 +157,3 @@ def test_build_download_attachment_command_uses_output_path() -> None:
         "--output",
         "/tmp/output.txt",
     ]
-
-
-def test_build_auth_logout_command_has_no_arguments() -> None:
-    assert build_auth_logout_command() == ["auth", "logout"]

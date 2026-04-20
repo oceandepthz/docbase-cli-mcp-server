@@ -220,11 +220,3 @@ def build_create_good_job_command(params: CreateGoodJobInput) -> list[str]:
 
 def build_delete_good_job_command(params: DeleteGoodJobInput) -> list[str]:
     return ["good-jobs", "delete", str(params.post_id), str(params.good_job_id)]
-
-
-def build_auth_logout_command() -> list[str]:
-    return ["auth", "logout"]
-
-
-def build_auth_status_command() -> list[str]:
-    return ["auth", "status"]

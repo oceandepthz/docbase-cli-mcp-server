@@ -17,8 +17,6 @@ from .errors import (
 from .models import DocBaseCommandResult
 
 SubprocessFactory = Callable[..., Awaitable[asyncio.subprocess.Process]]
-RequiredEnvironmentVariables = Sequence[str]
-_DEFAULT_REQUIRED_ENVIRONMENT_VARIABLES = ("DOCBASE_TEAM_DOMAIN", "DOCBASE_TOKEN")
 
 
 class DocBaseCliRunner:
@@ -41,12 +39,10 @@ class DocBaseCliRunner:
         command: Sequence[str],
         *,
         env_overrides: Mapping[str, str] | None = None,
-        required_env_vars: RequiredEnvironmentVariables = _DEFAULT_REQUIRED_ENVIRONMENT_VARIABLES,
     ) -> DocBaseCommandResult:
         stdout, _ = await self._run_command(
             command,
             env_overrides=env_overrides,
-            required_env_vars=required_env_vars,
         )
 
         try:
@@ -61,12 +57,10 @@ class DocBaseCliRunner:
         command: Sequence[str],
         *,
         env_overrides: Mapping[str, str] | None = None,
-        required_env_vars: RequiredEnvironmentVariables = _DEFAULT_REQUIRED_ENVIRONMENT_VARIABLES,
     ) -> DocBaseCommandResult:
         stdout, stderr = await self._run_command(
             command,
             env_overrides=env_overrides,
-            required_env_vars=required_env_vars,
         )
         output: str | None = None
         if stdout:
@@ -80,10 +74,9 @@ class DocBaseCliRunner:
         command: Sequence[str],
         *,
         env_overrides: Mapping[str, str] | None = None,
-        required_env_vars: RequiredEnvironmentVariables = _DEFAULT_REQUIRED_ENVIRONMENT_VARIABLES,
     ) -> tuple[str, str]:
         executable = self._resolve_executable()
-        environment = self._build_environment(env_overrides, required_env_vars=required_env_vars)
+        environment = self._build_environment(env_overrides)
         process = await self._subprocess_factory(
             executable,
             *command,
@@ -126,8 +119,6 @@ class DocBaseCliRunner:
     def _build_environment(
         self,
         env_overrides: Mapping[str, str] | None = None,
-        *,
-        required_env_vars: RequiredEnvironmentVariables = _DEFAULT_REQUIRED_ENVIRONMENT_VARIABLES,
     ) -> dict[str, str]:
         environment = os.environ.copy()
         if env_overrides:
@@ -136,7 +127,7 @@ class DocBaseCliRunner:
                 if normalized_value:
                     environment[variable_name] = normalized_value
 
-        for variable_name in required_env_vars:
+        for variable_name in ("DOCBASE_TEAM_DOMAIN", "DOCBASE_TOKEN"):
             value = environment.get(variable_name)
             if value is None or not value.strip():
                 raise MissingEnvironmentVariableError(variable_name)

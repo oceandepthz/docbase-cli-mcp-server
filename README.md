@@ -12,7 +12,7 @@
 - **実行モード**:
   - `stdio` — ローカルでクライアントが直接プロセス起動する用途
   - `streamable-http` — Docker や HTTP 対応 MCP クライアント向け
-- **現在のスコープ**: `docbase auth login` を除く主要コマンド
+- **現在のスコープ**: 主要な DocBase CLI コマンド
 
 ## 現在サポートしているツール
 
@@ -43,8 +43,6 @@
 | `docbase_list_good_jobs` | グッジョブ一覧取得 |
 | `docbase_create_good_job` | グッジョブ投稿 |
 | `docbase_delete_good_job` | グッジョブ削除 |
-| `docbase_auth_status` | DocBase CLI の認証状態確認 |
-| `docbase_auth_logout` | DocBase CLI からログアウト |
 
 各ツールは、概ね次のような構造化レスポンスを返します。
 
@@ -299,4 +297,3 @@ uv run pytest
 
 - `docbase auth login` は未サポートです
 - サーバが保持する認証方式は **アクセストークン認証のみ**です
-- `docbase_auth_logout` / `docbase_auth_status` は、DocBase CLI が保持している OAuth トークン状態の確認・削除には利用できます
