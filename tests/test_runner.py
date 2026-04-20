@@ -86,9 +86,12 @@ async def test_run_json_accepts_token_override(monkeypatch: pytest.MonkeyPatch) 
         subprocess_factory=fake_subprocess,
     )
 
-    result = await runner.run_json(["tags", "list"], env_overrides={"DOCBASE_TOKEN": "header-token"})
+    command_result = await runner.run_json(
+        ["tags", "list"],
+        env_overrides={"DOCBASE_TOKEN": "header-token"},
+    )
 
-    assert result.data == {"ok": True}
+    assert command_result.data == {"ok": True}
     assert captured_subprocess_kwargs["kwargs"]["env"]["DOCBASE_TOKEN"] == "header-token"
 
 
