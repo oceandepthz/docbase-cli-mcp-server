@@ -1,3 +1,4 @@
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -5,7 +6,12 @@ from mcp.server.transport_security import TransportSecurityMiddleware
 
 import docbase_mcp.server as server
 from docbase_mcp.commands import build_delete_post_command, build_list_tags_command
-from docbase_mcp.models import GetPostInput
+from docbase_mcp.models import (
+    DocBaseCommandResult,
+    DownloadAttachmentInput,
+    GetPostInput,
+    UploadAttachmentInput,
+)
 from docbase_mcp.server import RuntimeOptions, configure_runtime, parse_runtime_options
 
 
@@ -208,3 +214,132 @@ async def test_docbase_delete_post_uses_output_runner(
 
     assert captured_runner_args["command"] == build_delete_post_command(GetPostInput(post_id=42))
     assert captured_runner_args["env_overrides"] is None
+
+
+@pytest.mark.asyncio
+async def test_docbase_upload_attachment_materializes_temp_file_and_cleans_up(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, object] = {}
+
+    class FakeRunner:
+        async def run_json(
+            self,
+            command: list[str],
+            *,
+            env_overrides: dict[str, str] | None = None,
+        ) -> DocBaseCommandResult:
+            file_path = Path(command[3])
+            captured["command"] = command
+            captured["env_overrides"] = env_overrides
+            captured["file_exists_during_call"] = file_path.exists()
+            captured["file_contents"] = file_path.read_bytes()
+            return DocBaseCommandResult(command=command, data={"ok": True})
+
+    monkeypatch.setattr(server, "runner", FakeRunner())
+
+    result = await server.docbase_upload_attachment(
+        UploadAttachmentInput(
+            file_name="hello.txt",
+            mime_type="text/plain",
+            content="aGVsbG8=",
+        )
+    )
+
+    temp_path = Path(captured["command"][3])
+    assert result.data == {"ok": True}
+    assert captured["env_overrides"] is None
+    assert captured["file_exists_during_call"] is True
+    assert captured["file_contents"] == b"hello"
+    assert temp_path.name == "hello.txt"
+    assert not temp_path.exists()
+
+
+@pytest.mark.asyncio
+async def test_docbase_upload_attachment_cleans_up_temp_file_on_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, Path] = {}
+
+    class FakeRunner:
+        async def run_json(
+            self,
+            command: list[str],
+            *,
+            env_overrides: dict[str, str] | None = None,
+        ) -> DocBaseCommandResult:
+            file_path = Path(command[3])
+            captured["file_path"] = file_path
+            raise RuntimeError("boom")
+
+    monkeypatch.setattr(server, "runner", FakeRunner())
+
+    with pytest.raises(RuntimeError, match="boom"):
+        await server.docbase_upload_attachment(
+            UploadAttachmentInput(file_name="hello.txt", content="aGVsbG8=")
+        )
+
+    assert not captured["file_path"].exists()
+
+
+@pytest.mark.asyncio
+async def test_docbase_download_attachment_reads_back_temp_file_and_cleans_up(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, object] = {}
+
+    class FakeRunner:
+        async def run_output(
+            self,
+            command: list[str],
+            *,
+            env_overrides: dict[str, str] | None = None,
+        ) -> DocBaseCommandResult:
+            output_path = Path(command[4])
+            output_path.write_bytes(b"hello")
+            captured["command"] = command
+            captured["env_overrides"] = env_overrides
+            captured["output_path"] = output_path
+            return DocBaseCommandResult(command=command, data="saved")
+
+    monkeypatch.setattr(server, "runner", FakeRunner())
+
+    result = await server.docbase_download_attachment(DownloadAttachmentInput(attachment_id="abc123.txt"))
+
+    output_path = captured["output_path"]
+    assert result.command == captured["command"]
+    assert captured["env_overrides"] is None
+    assert result.data == {
+        "attachment_id": "abc123.txt",
+        "file_name": "abc123.txt",
+        "mime_type": "text/plain",
+        "content": "aGVsbG8=",
+        "size_bytes": 5,
+    }
+    assert not output_path.exists()
+
+
+@pytest.mark.asyncio
+async def test_docbase_download_attachment_cleans_up_temp_file_on_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, Path] = {}
+
+    class FakeRunner:
+        async def run_output(
+            self,
+            command: list[str],
+            *,
+            env_overrides: dict[str, str] | None = None,
+        ) -> DocBaseCommandResult:
+            output_path = Path(command[4])
+            output_path.write_bytes(b"partial")
+            captured["output_path"] = output_path
+            raise RuntimeError("boom")
+
+    monkeypatch.setattr(server, "runner", FakeRunner())
+
+    with pytest.raises(RuntimeError, match="boom"):
+        await server.docbase_download_attachment(DownloadAttachmentInput(attachment_id="abc123.bin"))
+
+    assert not captured["output_path"].exists()

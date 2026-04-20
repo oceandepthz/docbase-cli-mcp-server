@@ -43,7 +43,7 @@
 ```
 
 - `command`: 実行した `docbase` CLI 引数
-- `data`: JSON を返すコマンドはパース済みオブジェクト、削除系などはテキスト出力または空出力
+- `data`: JSON を返すコマンドはパース済みオブジェクト、添付ダウンロードは添付本体、削除系などはテキスト出力または空出力
 
 ## 提供している MCP ツール
 
@@ -55,6 +55,28 @@
 | グループ | `docbase_search_groups`, `docbase_get_group`, `docbase_create_group`, `docbase_add_group_users`, `docbase_remove_group_users` |
 | タグ / 添付ファイル | `docbase_list_tags`, `docbase_upload_attachment`, `docbase_download_attachment` |
 | グッジョブ | `docbase_list_good_jobs`, `docbase_create_good_job`, `docbase_delete_good_job` |
+
+### 添付ファイルツールの入出力
+
+`docbase_upload_attachment` はクライアント側のローカルファイルパスではなく、添付本体を受け取ります。
+
+| フィールド | 必須 | 説明 |
+| --- | --- | --- |
+| `file_name` | 必須 | 添付ファイル名。ディレクトリ区切りは不可 |
+| `mime_type` | 任意 | 例: `image/png` |
+| `content` | 必須 | Base64 エンコードしたファイル内容 |
+
+`docbase_download_attachment` はクライアント指定の保存パスを受け取らず、`data` に次の形で添付本体を返します。
+
+| フィールド | 説明 |
+| --- | --- |
+| `attachment_id` | DocBase の添付 ID |
+| `file_name` | 返却するファイル名 |
+| `mime_type` | 拡張子から推定した MIME type |
+| `content` | Base64 エンコードしたファイル内容 |
+| `size_bytes` | デコード後のバイト数 |
+
+upload / download のどちらも、サーバは処理中だけ一時ファイルを作成し、DocBase CLI 実行後に削除します。
 
 ## 前提条件
 

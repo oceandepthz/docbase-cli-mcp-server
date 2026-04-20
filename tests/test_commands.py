@@ -5,6 +5,7 @@ from docbase_mcp.commands import (
     build_list_comments_command,
     build_list_good_jobs_command,
     build_search_posts_command,
+    build_upload_attachment_command,
     build_update_post_command,
 )
 from docbase_mcp.models import (
@@ -147,13 +148,22 @@ def test_build_add_group_users_command_expands_user_ids() -> None:
     ]
 
 
-def test_build_download_attachment_command_uses_output_path() -> None:
-    params = DownloadAttachmentInput(attachment_id="abc123", output_path="/tmp/output.txt")
+def test_build_upload_attachment_command_uses_materialized_file_path() -> None:
+    assert build_upload_attachment_command(r"C:\temp\hello.txt") == [
+        "attachments",
+        "upload",
+        "--file",
+        r"C:\temp\hello.txt",
+    ]
 
-    assert build_download_attachment_command(params) == [
+
+def test_build_download_attachment_command_uses_output_path() -> None:
+    params = DownloadAttachmentInput(attachment_id="abc123.txt")
+
+    assert build_download_attachment_command(params, r"C:\temp\output.txt") == [
         "attachments",
         "download",
-        "abc123",
+        "abc123.txt",
         "--output",
-        "/tmp/output.txt",
+        r"C:\temp\output.txt",
     ]
