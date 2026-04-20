@@ -253,7 +253,10 @@ async def _run_command(command: Sequence[str], ctx: Context | None = None) -> Do
     name="docbase_search_posts",
     annotations=_read_only_annotations("Search DocBase posts"),
 )
-async def docbase_search_posts(params: SearchPostsInput, ctx: Context) -> DocBaseCommandResult:
+async def docbase_search_posts(
+    params: SearchPostsInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
     """Search DocBase posts with the official DocBase CLI query syntax."""
     return await _run_command(build_search_posts_command(params), ctx)
 
@@ -262,7 +265,10 @@ async def docbase_search_posts(params: SearchPostsInput, ctx: Context) -> DocBas
     name="docbase_get_post",
     annotations=_read_only_annotations("Get a DocBase post"),
 )
-async def docbase_get_post(params: GetPostInput, ctx: Context) -> DocBaseCommandResult:
+async def docbase_get_post(
+    params: GetPostInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
     """Fetch a single DocBase post by numeric post ID."""
     return await _run_command(build_get_post_command(params), ctx)
 
@@ -271,7 +277,10 @@ async def docbase_get_post(params: GetPostInput, ctx: Context) -> DocBaseCommand
     name="docbase_list_comments",
     annotations=_read_only_annotations("List post comments"),
 )
-async def docbase_list_comments(params: ListCommentsInput, ctx: Context) -> DocBaseCommandResult:
+async def docbase_list_comments(
+    params: ListCommentsInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
     """List comments for a DocBase post."""
     return await _run_command(build_list_comments_command(params), ctx)
 
@@ -280,7 +289,10 @@ async def docbase_list_comments(params: ListCommentsInput, ctx: Context) -> DocB
     name="docbase_search_users",
     annotations=_read_only_annotations("Search DocBase users"),
 )
-async def docbase_search_users(params: SearchUsersInput, ctx: Context) -> DocBaseCommandResult:
+async def docbase_search_users(
+    params: SearchUsersInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
     """Search DocBase users by partial user name or user ID."""
     return await _run_command(build_search_users_command(params), ctx)
 
@@ -289,7 +301,7 @@ async def docbase_search_users(params: SearchUsersInput, ctx: Context) -> DocBas
     name="docbase_get_current_user_profile",
     annotations=_read_only_annotations("Get current user profile"),
 )
-async def docbase_get_current_user_profile(ctx: Context) -> DocBaseCommandResult:
+async def docbase_get_current_user_profile(ctx: Context | None = None) -> DocBaseCommandResult:
     """Get the authenticated user's DocBase profile."""
     return await _run_command(build_get_current_user_profile_command(), ctx)
 
@@ -298,7 +310,10 @@ async def docbase_get_current_user_profile(ctx: Context) -> DocBaseCommandResult
     name="docbase_get_user_groups",
     annotations=_read_only_annotations("Get user groups"),
 )
-async def docbase_get_user_groups(params: GetUserGroupsInput, ctx: Context) -> DocBaseCommandResult:
+async def docbase_get_user_groups(
+    params: GetUserGroupsInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
     """Get the groups for a DocBase user. This requires owner or admin permissions."""
     return await _run_command(build_get_user_groups_command(params), ctx)
 
@@ -307,7 +322,10 @@ async def docbase_get_user_groups(params: GetUserGroupsInput, ctx: Context) -> D
     name="docbase_search_groups",
     annotations=_read_only_annotations("Search DocBase groups"),
 )
-async def docbase_search_groups(params: SearchGroupsInput, ctx: Context) -> DocBaseCommandResult:
+async def docbase_search_groups(
+    params: SearchGroupsInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
     """Search DocBase groups by exact group name or list groups with pagination."""
     return await _run_command(build_search_groups_command(params), ctx)
 
@@ -316,7 +334,10 @@ async def docbase_search_groups(params: SearchGroupsInput, ctx: Context) -> DocB
     name="docbase_get_group",
     annotations=_read_only_annotations("Get a DocBase group"),
 )
-async def docbase_get_group(params: GetGroupInput, ctx: Context) -> DocBaseCommandResult:
+async def docbase_get_group(
+    params: GetGroupInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
     """Fetch a DocBase group by numeric group ID."""
     return await _run_command(build_get_group_command(params), ctx)
 
@@ -325,7 +346,7 @@ async def docbase_get_group(params: GetGroupInput, ctx: Context) -> DocBaseComma
     name="docbase_list_tags",
     annotations=_read_only_annotations("List DocBase tags"),
 )
-async def docbase_list_tags(ctx: Context) -> DocBaseCommandResult:
+async def docbase_list_tags(ctx: Context | None = None) -> DocBaseCommandResult:
     """List tags available in the current DocBase team."""
     return await _run_command(build_list_tags_command(), ctx)
 
@@ -334,7 +355,10 @@ async def docbase_list_tags(ctx: Context) -> DocBaseCommandResult:
     name="docbase_list_good_jobs",
     annotations=_read_only_annotations("List DocBase good-jobs"),
 )
-async def docbase_list_good_jobs(params: ListGoodJobsInput, ctx: Context) -> DocBaseCommandResult:
+async def docbase_list_good_jobs(
+    params: ListGoodJobsInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
     """List good-jobs for a DocBase post."""
     return await _run_command(build_list_good_jobs_command(params), ctx)
 
