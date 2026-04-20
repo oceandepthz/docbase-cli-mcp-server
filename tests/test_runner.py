@@ -72,6 +72,52 @@ async def test_run_json_requires_token(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.asyncio
+async def test_run_json_accepts_token_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DOCBASE_TEAM_DOMAIN", "example-team")
+    monkeypatch.delenv("DOCBASE_TOKEN", raising=False)
+    captured_subprocess_kwargs: dict[str, object] = {}
+
+    async def fake_subprocess(*args: object, **kwargs: object) -> FakeProcess:
+        captured_subprocess_kwargs["kwargs"] = kwargs
+        return FakeProcess(stdout=b'{"ok": true}')
+
+    runner = DocBaseCliRunner(
+        which=lambda _: r"C:\tools\docbase.cmd",
+        subprocess_factory=fake_subprocess,
+    )
+
+    command_result = await runner.run_json(
+        ["tags", "list"],
+        env_overrides={"DOCBASE_TOKEN": "header-token"},
+    )
+
+    assert command_result.data == {"ok": True}
+    assert captured_subprocess_kwargs["kwargs"]["env"]["DOCBASE_TOKEN"] == "header-token"
+
+
+@pytest.mark.asyncio
+async def test_run_json_normalizes_token_override_whitespace(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DOCBASE_TEAM_DOMAIN", "example-team")
+    monkeypatch.delenv("DOCBASE_TOKEN", raising=False)
+    captured_subprocess_kwargs: dict[str, object] = {}
+
+    async def fake_subprocess(*args: object, **kwargs: object) -> FakeProcess:
+        captured_subprocess_kwargs["kwargs"] = kwargs
+        return FakeProcess(stdout=b'{"ok": true}')
+
+    runner = DocBaseCliRunner(
+        which=lambda _: r"C:\tools\docbase.cmd",
+        subprocess_factory=fake_subprocess,
+    )
+
+    await runner.run_json(["tags", "list"], env_overrides={"DOCBASE_TOKEN": "  header-token  "})
+
+    assert captured_subprocess_kwargs["kwargs"]["env"]["DOCBASE_TOKEN"] == "header-token"
+
+
+@pytest.mark.asyncio
 async def test_run_json_raises_when_cli_returns_invalid_json(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DOCBASE_TEAM_DOMAIN", "example-team")
     monkeypatch.setenv("DOCBASE_TOKEN", "secret-token")
