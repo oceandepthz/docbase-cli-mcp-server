@@ -84,7 +84,7 @@ def test_parse_runtime_options_can_disable_dns_rebinding_protection() -> None:
 
 
 @pytest.mark.asyncio
-async def test_docbase_list_tags_uses_docbase_token_request_header(
+async def test_docbase_list_tags_ignores_docbase_token_request_header(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     captured_runner_args: dict[str, object] = {}
@@ -112,7 +112,7 @@ async def test_docbase_list_tags_uses_docbase_token_request_header(
 
     assert result is expected_result
     assert captured_runner_args["command"] == build_list_tags_command()
-    assert captured_runner_args["env_overrides"] == {"DOCBASE_TOKEN": "header-token"}
+    assert captured_runner_args["env_overrides"] is None
 
 
 @pytest.mark.asyncio
@@ -146,7 +146,7 @@ async def test_docbase_list_tags_accepts_x_docbase_token_request_header(
 
 
 @pytest.mark.asyncio
-async def test_docbase_list_tags_prefers_docbase_token_header(
+async def test_docbase_list_tags_uses_x_docbase_token_header_when_both_are_present(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     captured_runner_args: dict[str, object] = {}
@@ -167,8 +167,8 @@ async def test_docbase_list_tags_prefers_docbase_token_header(
         request_context=SimpleNamespace(
             request=SimpleNamespace(
                 headers={
-                    "DOCBASE_TOKEN": "preferred-token",
-                    "x-docbase-token": "fallback-token",
+                    "DOCBASE_TOKEN": "ignored-token",
+                    "x-docbase-token": "header-token",
                 }
             )
         )
@@ -177,7 +177,7 @@ async def test_docbase_list_tags_prefers_docbase_token_header(
     await server.docbase_list_tags(ctx=ctx)
 
     assert captured_runner_args["command"] == build_list_tags_command()
-    assert captured_runner_args["env_overrides"] == {"DOCBASE_TOKEN": "preferred-token"}
+    assert captured_runner_args["env_overrides"] == {"DOCBASE_TOKEN": "header-token"}
 
 
 @pytest.mark.asyncio
@@ -207,4 +207,4 @@ async def test_docbase_delete_post_uses_output_runner(
     await server.docbase_delete_post(GetPostInput(post_id=42), ctx=ctx)
 
     assert captured_runner_args["command"] == build_delete_post_command(GetPostInput(post_id=42))
-    assert captured_runner_args["env_overrides"] == {"DOCBASE_TOKEN": "header-token"}
+    assert captured_runner_args["env_overrides"] is None

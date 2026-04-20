@@ -129,7 +129,7 @@ uv run docbase-mcp --transport streamable-http --host 127.0.0.1 --port 8000
 http://127.0.0.1:8000/mcp
 ```
 
-HTTP モードでは、各リクエストの `DOCBASE_TOKEN` または `X-DOCBASE-TOKEN` ヘッダーで `DOCBASE_TOKEN` を上書きできます。両方ある場合は `DOCBASE_TOKEN` を優先します。`DOCBASE_TEAM_DOMAIN` は常にサーバ側の環境変数で設定してください。
+HTTP モードでは、各リクエストの `X-DOCBASE-TOKEN` ヘッダーで `DOCBASE_TOKEN` を上書きできます。`DOCBASE_TEAM_DOMAIN` は常にサーバ側の環境変数で設定してください。
 
 ## MCP クライアント連携
 
@@ -164,8 +164,7 @@ http://127.0.0.1:8000/mcp
 この場合:
 
 - `DOCBASE_TEAM_DOMAIN` は MCP サーバ側に置く
-- `DOCBASE_TOKEN` はサーバ側環境変数でも、各リクエストの `DOCBASE_TOKEN` / `X-DOCBASE-TOKEN` ヘッダーでも渡せる
-- 両方のヘッダーがある場合は `DOCBASE_TOKEN` を使う
+- `DOCBASE_TOKEN` はサーバ側環境変数、または各リクエストの `X-DOCBASE-TOKEN` ヘッダーで渡せる
 
 ## Docker
 
