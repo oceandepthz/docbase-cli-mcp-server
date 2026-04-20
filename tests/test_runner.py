@@ -96,7 +96,9 @@ async def test_run_json_accepts_token_override(monkeypatch: pytest.MonkeyPatch) 
 
 
 @pytest.mark.asyncio
-async def test_run_json_strips_token_override(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_run_json_normalizes_token_override_whitespace(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("DOCBASE_TEAM_DOMAIN", "example-team")
     monkeypatch.delenv("DOCBASE_TOKEN", raising=False)
     captured_subprocess_kwargs: dict[str, object] = {}

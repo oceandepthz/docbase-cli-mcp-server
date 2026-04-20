@@ -229,8 +229,9 @@ def _get_docbase_env_overrides(ctx: Context | None) -> dict[str, str] | None:
         return None
 
     try:
-        # FastMCP raises ValueError when request context is accessed outside a request,
-        # such as stdio invocations without HTTP request metadata.
+        # FastMCP intentionally raises ValueError when request context is accessed
+        # outside an active request. We treat that as the expected stdio/non-HTTP
+        # case and simply fall back to process environment variables.
         request_context = ctx.request_context
     except ValueError:
         return None
