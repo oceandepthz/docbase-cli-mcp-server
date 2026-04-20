@@ -2,7 +2,7 @@
 
 `docbase-mcp` は、公式の `docbase` CLI をラップして MCP サーバとして公開する Python パッケージです。
 
-このリポジトリは **DocBase API を直接呼ばず**、`docbase` コマンドを subprocess で実行し、その JSON 出力を MCP ツールの結果として返します。
+このリポジトリは **DocBase API を直接呼ばず**、`docbase` コマンドを subprocess で実行し、その出力を MCP ツールの結果として返します。
 
 ## 概要
 
@@ -12,7 +12,7 @@
 - **実行モード**:
   - `stdio` — ローカルでクライアントが直接プロセス起動する用途
   - `streamable-http` — Docker や HTTP 対応 MCP クライアント向け
-- **現在のスコープ**: read-only ツールのみ
+- **現在のスコープ**: `docbase auth login` を除く主要コマンド
 
 ## 現在サポートしているツール
 
@@ -20,14 +20,31 @@
 | --- | --- |
 | `docbase_search_posts` | メモ検索 |
 | `docbase_get_post` | メモ詳細取得 |
+| `docbase_create_post` | メモ投稿 |
+| `docbase_update_post` | メモ更新 |
+| `docbase_delete_post` | メモ削除 |
+| `docbase_archive_post` | メモアーカイブ |
+| `docbase_unarchive_post` | メモアーカイブ解除 |
 | `docbase_list_comments` | コメント一覧取得 |
+| `docbase_create_comment` | コメント投稿 |
+| `docbase_delete_comment` | コメント削除 |
 | `docbase_search_users` | ユーザー検索 |
 | `docbase_get_current_user_profile` | 自分のプロフィール取得 |
 | `docbase_get_user_groups` | ユーザー所属グループ取得 |
+| `docbase_delete_user` | チームメンバー削除 |
 | `docbase_search_groups` | グループ検索 |
 | `docbase_get_group` | グループ詳細取得 |
+| `docbase_create_group` | グループ作成 |
+| `docbase_add_group_users` | グループへユーザー追加 |
+| `docbase_remove_group_users` | グループからユーザー削除 |
 | `docbase_list_tags` | タグ一覧取得 |
+| `docbase_upload_attachment` | 添付ファイルアップロード |
+| `docbase_download_attachment` | 添付ファイルダウンロード |
 | `docbase_list_good_jobs` | グッジョブ一覧取得 |
+| `docbase_create_good_job` | グッジョブ投稿 |
+| `docbase_delete_good_job` | グッジョブ削除 |
+| `docbase_auth_status` | DocBase CLI の認証状態確認 |
+| `docbase_auth_logout` | DocBase CLI からログアウト |
 
 各ツールは、概ね次のような構造化レスポンスを返します。
 
@@ -39,7 +56,7 @@
 ```
 
 - `command`: 実行した `docbase` CLI 引数
-- `data`: CLI が返した JSON をパースした結果
+- `data`: CLI が返した JSON をパースした結果、またはテキスト出力/空出力をそのまま表した値
 
 ## 動作の考え方
 
@@ -280,6 +297,6 @@ uv run pytest
 
 ## 制限事項
 
-- 現在は **read-only ツールのみ**です
-- メモ作成・更新・削除、コメント投稿、添付ファイル操作などの書き込み系ツールは未実装です
-- 認証方式は **アクセストークン認証のみ**で、OAuth はサポートしていません
+- `docbase auth login` は未サポートです
+- サーバが保持する認証方式は **アクセストークン認証のみ**です
+- `docbase_auth_logout` / `docbase_auth_status` は、DocBase CLI が保持している OAuth トークン状態の確認・削除には利用できます

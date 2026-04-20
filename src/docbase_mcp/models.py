@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any
+from typing import Any, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class ToolInputModel(BaseModel):
@@ -17,6 +17,12 @@ class ToolInputModel(BaseModel):
 class SortOrder(str, Enum):
     ASC = "asc"
     DESC = "desc"
+
+
+class PostScope(str, Enum):
+    EVERYONE = "everyone"
+    GROUP = "group"
+    PRIVATE = "private"
 
 
 class DocBaseCommandResult(ToolInputModel):
@@ -132,3 +138,134 @@ class ListGoodJobsInput(ToolInputModel):
         default=None,
         description="Only include good-jobs created on or before this date, for example '2026-01-01'.",
     )
+
+
+class CreatePostInput(ToolInputModel):
+    title: str = Field(description="Post title.")
+    body: str | None = Field(default=None, description="Post body in Markdown.")
+    body_file: str | None = Field(
+        default=None,
+        description="Path to a Markdown file whose contents should be used as the post body.",
+    )
+    draft: bool = Field(default=False, description="Create the post as a draft.")
+    tags: list[str] | None = Field(default=None, min_length=1, description="Tags to assign to the post.")
+    scope: PostScope = Field(default=PostScope.PRIVATE, description="Visibility scope for the post.")
+    group_ids: list[int] | None = Field(
+        default=None,
+        min_length=1,
+        description="Group IDs to share the post with when using group scope.",
+    )
+    notice: bool = Field(default=True, description="Whether the create operation should notify watchers.")
+    author_id: int | None = Field(default=None, ge=1, description="User ID to attribute as the author.")
+    published_at: str | None = Field(
+        default=None,
+        description="Publish timestamp in ISO-8601 format, for example '2026-01-01T00:00:00+09:00'.",
+    )
+
+    @model_validator(mode="after")
+    def validate_body_source(self) -> Self:
+        if bool(self.body) == bool(self.body_file):
+            raise ValueError("Exactly one of `body` or `body_file` must be provided.")
+        return self
+
+
+class UpdatePostInput(ToolInputModel):
+    post_id: int = Field(description="DocBase post ID.", ge=1)
+    title: str | None = Field(default=None, description="Updated post title.")
+    body: str | None = Field(default=None, description="Updated post body in Markdown.")
+    body_file: str | None = Field(
+        default=None,
+        description="Path to a Markdown file whose contents should be used as the updated post body.",
+    )
+    draft: bool | None = Field(
+        default=None,
+        description="Set to true for --draft, false for --no-draft, or omit to leave unchanged.",
+    )
+    tags: list[str] | None = Field(default=None, min_length=1, description="Replacement tags for the post.")
+    scope: PostScope | None = Field(default=None, description="Updated visibility scope for the post.")
+    group_ids: list[int] | None = Field(
+        default=None,
+        min_length=1,
+        description="Replacement group IDs when updating a group-scoped post.",
+    )
+    notice: bool | None = Field(
+        default=None,
+        description="Set to true for --notice, false for --no-notice, or omit to leave unchanged.",
+    )
+    author_id: int | None = Field(default=None, ge=1, description="User ID to attribute as the author.")
+    published_at: str | None = Field(
+        default=None,
+        description="Publish timestamp in ISO-8601 format, for example '2026-01-01T00:00:00+09:00'.",
+    )
+
+    @model_validator(mode="after")
+    def validate_body_source(self) -> Self:
+        if self.body and self.body_file:
+            raise ValueError("Only one of `body` or `body_file` can be provided.")
+        return self
+
+
+class CreateCommentInput(ToolInputModel):
+    post_id: int = Field(description="DocBase post ID.", ge=1)
+    body: str | None = Field(default=None, description="Comment body in Markdown.")
+    body_file: str | None = Field(
+        default=None,
+        description="Path to a Markdown file whose contents should be used as the comment body.",
+    )
+    notice: bool = Field(default=True, description="Whether the comment should notify watchers.")
+    author_id: int | None = Field(default=None, ge=1, description="User ID to attribute as the author.")
+    published_at: str | None = Field(
+        default=None,
+        description="Publish timestamp in ISO-8601 format, for example '2026-01-01T00:00:00+09:00'.",
+    )
+
+    @model_validator(mode="after")
+    def validate_body_source(self) -> Self:
+        if bool(self.body) == bool(self.body_file):
+            raise ValueError("Exactly one of `body` or `body_file` must be provided.")
+        return self
+
+
+class DeleteCommentInput(ToolInputModel):
+    comment_id: int = Field(description="DocBase comment ID.", ge=1)
+
+
+class DeleteUserInput(ToolInputModel):
+    user_id: int = Field(description="Numeric DocBase user ID.", ge=1)
+
+
+class CreateGroupInput(ToolInputModel):
+    name: str = Field(description="Group name.")
+    description: str | None = Field(default=None, description="Optional group description.")
+
+
+class ModifyGroupUsersInput(ToolInputModel):
+    group_id: int = Field(description="Numeric DocBase group ID.", ge=1)
+    user_ids: list[int] = Field(
+        min_length=1,
+        description="One or more user IDs to add to or remove from the group.",
+    )
+
+
+class UploadAttachmentInput(ToolInputModel):
+    file_path: str = Field(description="Path to the file to upload.")
+
+
+class DownloadAttachmentInput(ToolInputModel):
+    attachment_id: str = Field(description="DocBase attachment ID.")
+    output_path: str = Field(description="Path where the downloaded attachment should be written.")
+
+
+class CreateGoodJobInput(ToolInputModel):
+    post_id: int = Field(description="DocBase post ID.", ge=1)
+    notice: bool = Field(default=True, description="Whether the good-job should notify watchers.")
+    author_id: int | None = Field(default=None, ge=1, description="User ID to attribute as the author.")
+    published_at: str | None = Field(
+        default=None,
+        description="Publish timestamp in ISO-8601 format, for example '2026-01-01T00:00:00+09:00'.",
+    )
+
+
+class DeleteGoodJobInput(ToolInputModel):
+    post_id: int = Field(description="DocBase post ID.", ge=1)
+    good_job_id: int = Field(description="DocBase good-job ID.", ge=1)

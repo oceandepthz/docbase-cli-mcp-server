@@ -17,6 +17,8 @@ from .errors import (
 from .models import DocBaseCommandResult
 
 SubprocessFactory = Callable[..., Awaitable[asyncio.subprocess.Process]]
+RequiredEnvironmentVariables = Sequence[str]
+_DEFAULT_REQUIRED_ENVIRONMENT_VARIABLES = ("DOCBASE_TEAM_DOMAIN", "DOCBASE_TOKEN")
 
 
 class DocBaseCliRunner:
@@ -39,9 +41,44 @@ class DocBaseCliRunner:
         command: Sequence[str],
         *,
         env_overrides: Mapping[str, str] | None = None,
+        required_env_vars: RequiredEnvironmentVariables = _DEFAULT_REQUIRED_ENVIRONMENT_VARIABLES,
     ) -> DocBaseCommandResult:
+        stdout, _ = await self._run_command(
+            command,
+            env_overrides=env_overrides,
+            required_env_vars=required_env_vars,
+        )
+
+        try:
+            payload: Any = json.loads(stdout)
+        except json.JSONDecodeError as error:
+            raise DocBaseInvalidJsonError(command=command, stdout=stdout) from error
+
+        return DocBaseCommandResult(command=list(command), data=payload)
+
+    async def run_output(
+        self,
+        command: Sequence[str],
+        *,
+        env_overrides: Mapping[str, str] | None = None,
+        required_env_vars: RequiredEnvironmentVariables = _DEFAULT_REQUIRED_ENVIRONMENT_VARIABLES,
+    ) -> DocBaseCommandResult:
+        stdout, stderr = await self._run_command(
+            command,
+            env_overrides=env_overrides,
+            required_env_vars=required_env_vars,
+        )
+        return DocBaseCommandResult(command=list(command), data=stdout or stderr or None)
+
+    async def _run_command(
+        self,
+        command: Sequence[str],
+        *,
+        env_overrides: Mapping[str, str] | None = None,
+        required_env_vars: RequiredEnvironmentVariables = _DEFAULT_REQUIRED_ENVIRONMENT_VARIABLES,
+    ) -> tuple[str, str]:
         executable = self._resolve_executable()
-        environment = self._build_environment(env_overrides)
+        environment = self._build_environment(env_overrides, required_env_vars=required_env_vars)
         process = await self._subprocess_factory(
             executable,
             *command,
@@ -71,12 +108,7 @@ class DocBaseCliRunner:
                 stderr=stderr,
             )
 
-        try:
-            payload: Any = json.loads(stdout)
-        except json.JSONDecodeError as error:
-            raise DocBaseInvalidJsonError(command=command, stdout=stdout) from error
-
-        return DocBaseCommandResult(command=list(command), data=payload)
+        return stdout, stderr
 
     def _resolve_executable(self) -> str:
         if self._resolved_executable is None:
@@ -86,7 +118,12 @@ class DocBaseCliRunner:
             self._resolved_executable = resolved
         return self._resolved_executable
 
-    def _build_environment(self, env_overrides: Mapping[str, str] | None = None) -> dict[str, str]:
+    def _build_environment(
+        self,
+        env_overrides: Mapping[str, str] | None = None,
+        *,
+        required_env_vars: RequiredEnvironmentVariables = _DEFAULT_REQUIRED_ENVIRONMENT_VARIABLES,
+    ) -> dict[str, str]:
         environment = os.environ.copy()
         if env_overrides:
             for variable_name, value in env_overrides.items():
@@ -94,7 +131,7 @@ class DocBaseCliRunner:
                 if normalized_value:
                     environment[variable_name] = normalized_value
 
-        for variable_name in ("DOCBASE_TEAM_DOMAIN", "DOCBASE_TOKEN"):
+        for variable_name in required_env_vars:
             value = environment.get(variable_name)
             if value is None or not value.strip():
                 raise MissingEnvironmentVariableError(variable_name)

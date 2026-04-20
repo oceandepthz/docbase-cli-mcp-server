@@ -149,3 +149,41 @@ async def test_run_json_raises_when_cli_fails(monkeypatch: pytest.MonkeyPatch) -
 
     with pytest.raises(DocBaseCommandFailedError, match="exit code 2"):
         await runner.run_json(["groups", "get", "1"])
+
+
+@pytest.mark.asyncio
+async def test_run_output_returns_stdout_for_text_commands(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DOCBASE_TEAM_DOMAIN", "example-team")
+    monkeypatch.setenv("DOCBASE_TOKEN", "secret-token")
+
+    async def fake_subprocess(*args: object, **kwargs: object) -> FakeProcess:
+        return FakeProcess(stdout="メモ 123 を削除しました\n".encode())
+
+    runner = DocBaseCliRunner(
+        which=lambda _: r"C:\tools\docbase.cmd",
+        subprocess_factory=fake_subprocess,
+    )
+
+    result = await runner.run_output(["posts", "delete", "123"])
+
+    assert result.command == ["posts", "delete", "123"]
+    assert result.data == "メモ 123 を削除しました"
+
+
+@pytest.mark.asyncio
+async def test_run_output_can_skip_required_docbase_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DOCBASE_TEAM_DOMAIN", raising=False)
+    monkeypatch.delenv("DOCBASE_TOKEN", raising=False)
+
+    async def fake_subprocess(*args: object, **kwargs: object) -> FakeProcess:
+        return FakeProcess(stdout=b"", stderr="ログインしていません\n".encode())
+
+    runner = DocBaseCliRunner(
+        which=lambda _: r"C:\tools\docbase.cmd",
+        subprocess_factory=fake_subprocess,
+    )
+
+    result = await runner.run_output(["auth", "logout"], required_env_vars=())
+
+    assert result.command == ["auth", "logout"]
+    assert result.data == "ログインしていません"

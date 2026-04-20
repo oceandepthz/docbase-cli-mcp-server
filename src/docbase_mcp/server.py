@@ -10,6 +10,19 @@ from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 
 from .commands import (
+    build_add_group_users_command,
+    build_archive_post_command,
+    build_auth_logout_command,
+    build_auth_status_command,
+    build_create_comment_command,
+    build_create_good_job_command,
+    build_create_group_command,
+    build_create_post_command,
+    build_delete_comment_command,
+    build_delete_good_job_command,
+    build_delete_post_command,
+    build_delete_user_command,
+    build_download_attachment_command,
     build_get_current_user_profile_command,
     build_get_group_command,
     build_get_post_command,
@@ -17,20 +30,35 @@ from .commands import (
     build_list_comments_command,
     build_list_good_jobs_command,
     build_list_tags_command,
+    build_remove_group_users_command,
     build_search_groups_command,
     build_search_posts_command,
     build_search_users_command,
+    build_unarchive_post_command,
+    build_update_post_command,
+    build_upload_attachment_command,
 )
 from .models import (
+    CreateCommentInput,
+    CreateGoodJobInput,
+    CreateGroupInput,
+    CreatePostInput,
+    DeleteCommentInput,
+    DeleteGoodJobInput,
+    DeleteUserInput,
+    DownloadAttachmentInput,
     DocBaseCommandResult,
     GetGroupInput,
     GetPostInput,
     GetUserGroupsInput,
     ListCommentsInput,
     ListGoodJobsInput,
+    ModifyGroupUsersInput,
     SearchGroupsInput,
     SearchPostsInput,
     SearchUsersInput,
+    UpdatePostInput,
+    UploadAttachmentInput,
 )
 from .runner import DocBaseCliRunner
 
@@ -216,6 +244,16 @@ def _read_only_annotations(title: str) -> dict[str, bool | str]:
     }
 
 
+def _write_annotations(title: str, *, destructive: bool = False) -> dict[str, bool | str]:
+    return {
+        "title": title,
+        "readOnlyHint": False,
+        "destructiveHint": destructive,
+        "idempotentHint": False,
+        "openWorldHint": True,
+    }
+
+
 def _get_header_value(headers: Mapping[str, str], header_name: str) -> str | None:
     for candidate in (header_name, header_name.lower()):
         value = headers.get(candidate)
@@ -253,6 +291,30 @@ async def _run_command(command: Sequence[str], ctx: Context | None = None) -> Do
     return await runner.run_json(command, env_overrides=_get_docbase_env_overrides(ctx))
 
 
+async def _run_command_without_required_env(
+    command: Sequence[str],
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
+    return await runner.run_json(
+        command,
+        env_overrides=_get_docbase_env_overrides(ctx),
+        required_env_vars=(),
+    )
+
+
+async def _run_output_command(
+    command: Sequence[str],
+    ctx: Context | None = None,
+    *,
+    require_docbase_env: bool = True,
+) -> DocBaseCommandResult:
+    return await runner.run_output(
+        command,
+        env_overrides=_get_docbase_env_overrides(ctx),
+        required_env_vars=("DOCBASE_TEAM_DOMAIN", "DOCBASE_TOKEN") if require_docbase_env else (),
+    )
+
+
 @mcp.tool(
     name="docbase_search_posts",
     annotations=_read_only_annotations("Search DocBase posts"),
@@ -278,6 +340,66 @@ async def docbase_get_post(
 
 
 @mcp.tool(
+    name="docbase_create_post",
+    annotations=_write_annotations("Create a DocBase post"),
+)
+async def docbase_create_post(
+    params: CreatePostInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
+    """Create a DocBase post."""
+    return await _run_command(build_create_post_command(params), ctx)
+
+
+@mcp.tool(
+    name="docbase_update_post",
+    annotations=_write_annotations("Update a DocBase post"),
+)
+async def docbase_update_post(
+    params: UpdatePostInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
+    """Update a DocBase post."""
+    return await _run_command(build_update_post_command(params), ctx)
+
+
+@mcp.tool(
+    name="docbase_delete_post",
+    annotations=_write_annotations("Delete a DocBase post", destructive=True),
+)
+async def docbase_delete_post(
+    params: GetPostInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
+    """Delete a DocBase post."""
+    return await _run_output_command(build_delete_post_command(params), ctx)
+
+
+@mcp.tool(
+    name="docbase_archive_post",
+    annotations=_write_annotations("Archive a DocBase post"),
+)
+async def docbase_archive_post(
+    params: GetPostInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
+    """Archive a DocBase post."""
+    return await _run_output_command(build_archive_post_command(params), ctx)
+
+
+@mcp.tool(
+    name="docbase_unarchive_post",
+    annotations=_write_annotations("Unarchive a DocBase post"),
+)
+async def docbase_unarchive_post(
+    params: GetPostInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
+    """Unarchive a DocBase post."""
+    return await _run_output_command(build_unarchive_post_command(params), ctx)
+
+
+@mcp.tool(
     name="docbase_list_comments",
     annotations=_read_only_annotations("List post comments"),
 )
@@ -287,6 +409,30 @@ async def docbase_list_comments(
 ) -> DocBaseCommandResult:
     """List comments for a DocBase post."""
     return await _run_command(build_list_comments_command(params), ctx)
+
+
+@mcp.tool(
+    name="docbase_create_comment",
+    annotations=_write_annotations("Create a DocBase comment"),
+)
+async def docbase_create_comment(
+    params: CreateCommentInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
+    """Create a comment for a DocBase post."""
+    return await _run_command(build_create_comment_command(params), ctx)
+
+
+@mcp.tool(
+    name="docbase_delete_comment",
+    annotations=_write_annotations("Delete a DocBase comment", destructive=True),
+)
+async def docbase_delete_comment(
+    params: DeleteCommentInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
+    """Delete a DocBase comment."""
+    return await _run_output_command(build_delete_comment_command(params), ctx)
 
 
 @mcp.tool(
@@ -308,6 +454,18 @@ async def docbase_search_users(
 async def docbase_get_current_user_profile(ctx: Context | None = None) -> DocBaseCommandResult:
     """Get the authenticated user's DocBase profile."""
     return await _run_command(build_get_current_user_profile_command(), ctx)
+
+
+@mcp.tool(
+    name="docbase_delete_user",
+    annotations=_write_annotations("Delete a DocBase user", destructive=True),
+)
+async def docbase_delete_user(
+    params: DeleteUserInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
+    """Remove a user from the current DocBase team."""
+    return await _run_output_command(build_delete_user_command(params), ctx)
 
 
 @mcp.tool(
@@ -347,12 +505,72 @@ async def docbase_get_group(
 
 
 @mcp.tool(
+    name="docbase_create_group",
+    annotations=_write_annotations("Create a DocBase group"),
+)
+async def docbase_create_group(
+    params: CreateGroupInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
+    """Create a DocBase group."""
+    return await _run_command(build_create_group_command(params), ctx)
+
+
+@mcp.tool(
+    name="docbase_add_group_users",
+    annotations=_write_annotations("Add users to a DocBase group"),
+)
+async def docbase_add_group_users(
+    params: ModifyGroupUsersInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
+    """Add users to a DocBase group."""
+    return await _run_command(build_add_group_users_command(params), ctx)
+
+
+@mcp.tool(
+    name="docbase_remove_group_users",
+    annotations=_write_annotations("Remove users from a DocBase group", destructive=True),
+)
+async def docbase_remove_group_users(
+    params: ModifyGroupUsersInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
+    """Remove users from a DocBase group."""
+    return await _run_command(build_remove_group_users_command(params), ctx)
+
+
+@mcp.tool(
     name="docbase_list_tags",
     annotations=_read_only_annotations("List DocBase tags"),
 )
 async def docbase_list_tags(ctx: Context | None = None) -> DocBaseCommandResult:
     """List tags available in the current DocBase team."""
     return await _run_command(build_list_tags_command(), ctx)
+
+
+@mcp.tool(
+    name="docbase_upload_attachment",
+    annotations=_write_annotations("Upload a DocBase attachment"),
+)
+async def docbase_upload_attachment(
+    params: UploadAttachmentInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
+    """Upload a file attachment to DocBase."""
+    return await _run_command(build_upload_attachment_command(params), ctx)
+
+
+@mcp.tool(
+    name="docbase_download_attachment",
+    annotations=_write_annotations("Download a DocBase attachment", destructive=True),
+)
+async def docbase_download_attachment(
+    params: DownloadAttachmentInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
+    """Download a DocBase attachment to the local filesystem."""
+    return await _run_output_command(build_download_attachment_command(params), ctx)
 
 
 @mcp.tool(
@@ -365,6 +583,48 @@ async def docbase_list_good_jobs(
 ) -> DocBaseCommandResult:
     """List good-jobs for a DocBase post."""
     return await _run_command(build_list_good_jobs_command(params), ctx)
+
+
+@mcp.tool(
+    name="docbase_create_good_job",
+    annotations=_write_annotations("Create a DocBase good-job"),
+)
+async def docbase_create_good_job(
+    params: CreateGoodJobInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
+    """Create a good-job for a DocBase post."""
+    return await _run_command(build_create_good_job_command(params), ctx)
+
+
+@mcp.tool(
+    name="docbase_delete_good_job",
+    annotations=_write_annotations("Delete a DocBase good-job", destructive=True),
+)
+async def docbase_delete_good_job(
+    params: DeleteGoodJobInput,
+    ctx: Context | None = None,
+) -> DocBaseCommandResult:
+    """Delete a good-job from a DocBase post."""
+    return await _run_output_command(build_delete_good_job_command(params), ctx)
+
+
+@mcp.tool(
+    name="docbase_auth_status",
+    annotations=_read_only_annotations("Get DocBase authentication status"),
+)
+async def docbase_auth_status(ctx: Context | None = None) -> DocBaseCommandResult:
+    """Get the current DocBase CLI authentication status."""
+    return await _run_command_without_required_env(build_auth_status_command(), ctx)
+
+
+@mcp.tool(
+    name="docbase_auth_logout",
+    annotations=_write_annotations("Log out of the DocBase CLI", destructive=True),
+)
+async def docbase_auth_logout(ctx: Context | None = None) -> DocBaseCommandResult:
+    """Log out from the DocBase CLI."""
+    return await _run_output_command(build_auth_logout_command(), ctx, require_docbase_env=False)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
