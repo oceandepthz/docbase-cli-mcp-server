@@ -75,10 +75,10 @@ async def test_run_json_requires_token(monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_run_json_accepts_token_override(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DOCBASE_TEAM_DOMAIN", "example-team")
     monkeypatch.delenv("DOCBASE_TOKEN", raising=False)
-    captured: dict[str, object] = {}
+    captured_subprocess_kwargs: dict[str, object] = {}
 
     async def fake_subprocess(*args: object, **kwargs: object) -> FakeProcess:
-        captured["kwargs"] = kwargs
+        captured_subprocess_kwargs["kwargs"] = kwargs
         return FakeProcess(stdout=b'{"ok": true}')
 
     runner = DocBaseCliRunner(
@@ -89,17 +89,17 @@ async def test_run_json_accepts_token_override(monkeypatch: pytest.MonkeyPatch) 
     result = await runner.run_json(["tags", "list"], env_overrides={"DOCBASE_TOKEN": "header-token"})
 
     assert result.data == {"ok": True}
-    assert captured["kwargs"]["env"]["DOCBASE_TOKEN"] == "header-token"
+    assert captured_subprocess_kwargs["kwargs"]["env"]["DOCBASE_TOKEN"] == "header-token"
 
 
 @pytest.mark.asyncio
 async def test_run_json_strips_token_override(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DOCBASE_TEAM_DOMAIN", "example-team")
     monkeypatch.delenv("DOCBASE_TOKEN", raising=False)
-    captured: dict[str, object] = {}
+    captured_subprocess_kwargs: dict[str, object] = {}
 
     async def fake_subprocess(*args: object, **kwargs: object) -> FakeProcess:
-        captured["kwargs"] = kwargs
+        captured_subprocess_kwargs["kwargs"] = kwargs
         return FakeProcess(stdout=b'{"ok": true}')
 
     runner = DocBaseCliRunner(
@@ -109,7 +109,7 @@ async def test_run_json_strips_token_override(monkeypatch: pytest.MonkeyPatch) -
 
     await runner.run_json(["tags", "list"], env_overrides={"DOCBASE_TOKEN": "  header-token  "})
 
-    assert captured["kwargs"]["env"]["DOCBASE_TOKEN"] == "header-token"
+    assert captured_subprocess_kwargs["kwargs"]["env"]["DOCBASE_TOKEN"] == "header-token"
 
 
 @pytest.mark.asyncio
