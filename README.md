@@ -63,7 +63,7 @@
 | フィールド | 必須 | 説明 |
 | --- | --- | --- |
 | `file_name` | 必須 | 添付ファイル名。ディレクトリ区切りは不可 |
-| `mime_type` | 任意 | 例: `image/png` |
+| `mime_type` | 任意 | 例: `image/png`。受け付けますが現状 DocBase CLI へは渡していません（CLI がファイル名から判定します） |
 | `content` | 必須 | Base64 エンコードしたファイル内容 |
 
 `docbase_download_attachment` はクライアント指定の保存パスを受け取らず、MCP ネイティブ content を返します。
@@ -89,7 +89,7 @@ upload / download のどちらも、サーバは処理中だけ一時ファイ�
 
 ローカル実行では次が必要です。
 
-- Python 3.11 以上
+- Python 3.14 以上
 - `uv`
 - Node.js / npm
 - 公式 DocBase CLI (`@krayinc/docbase-cli`)

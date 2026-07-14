@@ -9,7 +9,7 @@
 | stdio モードでサーバを起動 | `uv run docbase-mcp` |
 | streamable-http モードでサーバを起動 | `uv run docbase-mcp --transport streamable-http --host 127.0.0.1 --port 8000` |
 | テストを一括実行 | `uv run pytest` |
-| 単一テストを実行 | `uv run pytest tests/test_server.py::test_docbase_list_tags_uses_docbase_token_request_header` |
+| 単一テストを実行 | `uv run pytest tests/test_server.py::test_docbase_list_tags_uses_x_docbase_token_header_when_both_are_present` |
 | Python パッケージをビルド | `uv build` |
 | Docker イメージをビルド | `docker build -t docbase-mcp .` |
 
@@ -31,7 +31,7 @@
 - JSON を返す CLI は `runner.run_json(...)`、削除・アーカイブ・ダウンロードのようにテキストまたは空出力が主な結果になる CLI は `runner.run_output(...)` を使います。
 - 入力は `ToolInputModel` 継承の Pydantic モデルで受けます。余計なフィールドは禁止され、文字列の前後空白は自動で除去されます。`SortOrder` や `PostScope` のような既存 enum を優先して使ってください。
 - `body` と `body_file` の相互排他、更新時の `draft` / `notice` の tri-state 挙動のような入力ルールは `models.py` の validator に置きます。
-- HTTP モードのトークン上書きは `DOCBASE_TOKEN` ヘッダーを `X-DOCBASE-TOKEN` より優先し、その値をそのリクエストの CLI 実行時だけ env override として渡します。
+- HTTP モードのトークン上書きは `X-DOCBASE-TOKEN` ヘッダーだけを参照し、その値をそのリクエストの CLI 実行時だけ `DOCBASE_TOKEN` の env override として渡します。
 - transport security の調整は `parse_runtime_options(...)` と `configure_runtime(...)` に寄せます。localhost 向けの allowed hosts / origins は DNS rebinding protection が無効化されない限り自動でマージされます。
 - MCP ツール追加時は `_read_only_annotations(...)` と `_write_annotations(...)` を使い、read-only / destructive のヒントを既存方針に合わせます。
 - 既存テストは本物の DocBase CLI や実ネットワークではなく、fake process や monkeypatch を使うユニットテスト中心です。同じ粒度で追加するのが基本です。
