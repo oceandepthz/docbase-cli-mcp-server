@@ -244,7 +244,7 @@ docker run --rm -p 9000:9000 `
 
 ## LibreChat 連携
 
-LibreChat で `type: "streamable-http"` を使う場合、LibreChat は **すでに起動している HTTP サーバ** に接続します。そのため、DocBase の認証情報は LibreChat 側の `env:` ではなく、`docbase-mcp` サーバ側に設定してください。
+LibreChat で `type: "streamable-http"` を使う場合、LibreChat は **すでに起動している HTTP サーバ** に接続します。トークンは **ユーザーごとに `X-DOCBASE-TOKEN` ヘッダーで渡す方式**を推奨します。この方式ではサーバ側に共有トークンを置かず、各ユーザーが自分の DocBase 権限で操作できます。チームドメインは常にサーバ側に設定します。
 
 ### Compose 例
 
@@ -255,27 +255,33 @@ services:
     pull_policy: never
     environment:
       DOCBASE_TEAM_DOMAIN: your-team
-      DOCBASE_TOKEN: ${DOCBASE_API_TOKEN}
       DOCBASE_MCP_PORT: "8025"
       DOCBASE_MCP_ALLOWED_HOSTS: "docbase-mcp:*"
     networks:
       - librechat_default
 ```
 
-### LibreChat MCP 設定例
+### LibreChat MCP 設定例（ユーザーごとにトークンを渡す）
 
 ```yaml
-docbase-mcp:
+docbase:
   type: "streamable-http"
   url: "http://docbase-mcp:8025/mcp"
+  headers:
+    X-DOCBASE-TOKEN: "{{DOCBASE_TOKEN}}"
+  customUserVars:
+    DOCBASE_TOKEN:
+      title: "DocBase API Access Token"
+      description: "Get your DocBase API key <a href='https://your-team.docbase.io/settings/tokens' target='_blank'>here</a>."
 ```
 
 ### LibreChat 利用時の注意
 
-- `DOCBASE_TEAM_DOMAIN` / `DOCBASE_TOKEN` はサーバコンテナ側に置く
-- `DOCBASE_DOMAIN` / `DOCBASE_API_TOKEN` は、このサーバが直接読む変数名ではありません
-- Docker ネットワーク上のサービス名で接続する場合は、`DOCBASE_MCP_ALLOWED_HOSTS` にそのホスト名を含める
-- 例: `DOCBASE_MCP_ALLOWED_HOSTS=docbase-mcp:*`
+- `DOCBASE_TEAM_DOMAIN` はサーバコンテナ側に置く（トークンと違い、ヘッダーでは上書きできない）
+- `DOCBASE_TOKEN` はサーバ側に置かず、`customUserVars` で各ユーザーが入力し `X-DOCBASE-TOKEN` ヘッダーとして送る
+- `{{DOCBASE_TOKEN}}` は `customUserVars` のキー名と対応する。ユーザーが値を未設定のままツールを呼ぶとヘッダーが空になり、コマンドは「`DOCBASE_TOKEN` 未設定」エラーになる
+- 単一テナントで全員が同じトークンで良ければ、`headers` / `customUserVars` を省き、サーバ側 `environment` に `DOCBASE_TOKEN` を1つ置く簡易構成も可能（この場合 `X-DOCBASE-TOKEN` は不要）
+- Docker ネットワーク上のサービス名で接続する場合は、`DOCBASE_MCP_ALLOWED_HOSTS` にそのホスト名を含める（例: `docbase-mcp:*`）
 - 信頼できる内部ネットワークでのみ、`DOCBASE_MCP_DISABLE_DNS_REBINDING_PROTECTION=true` で Host/Origin チェックを無効化できる
 
 ## 開発・テスト
